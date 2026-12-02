@@ -32,7 +32,9 @@ func (e *Error) ErrorOrNil() error {
 	if e == nil {
 		return nil
 	}
-	if len(e.Errors) == 0 {
+	// A slice that only holds empty groups has no leaf errors, so it must
+	// not be reported as an error (and its formatting would show 0 errors).
+	if countLeaves(e.Errors) == 0 {
 		return nil
 	}
 

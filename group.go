@@ -7,6 +7,10 @@ import "sync"
 
 // Group is a collection of goroutines which return errors that need to be
 // coalesced.
+//
+// Errors returned by the goroutines are accumulated with AppendGroup: a
+// returned *Error is kept as one grouped element, preserving the boundary
+// between the errors each goroutine (for example one task or module) produced.
 type Group struct {
 	mutex sync.Mutex
 	err   *Error
@@ -25,7 +29,7 @@ func (g *Group) Go(f func() error) {
 
 		if err := f(); err != nil {
 			g.mutex.Lock()
-			g.err = Append(g.err, err)
+			g.err = AppendGroup(g.err, err)
 			g.mutex.Unlock()
 		}
 	}()

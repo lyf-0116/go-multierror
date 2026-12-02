@@ -151,6 +151,37 @@ if err := step2(); err != nil {
 return result
 ```
 
+**Preserving group boundaries**
+
+`Append` flattens any `*multierror.Error` argument one level into the
+resulting list, which is convenient when you want one flat list of every
+error. When the boundary between error sources matters — for example each
+parallel task or module returning its own `*Error` — use `AppendGroup`
+instead. It keeps each `*Error` as a single grouped element in `Errors`, so
+a caller can inspect a group and count the errors that source reported:
+
+```go
+moduleA := multierror.Append(nil, errA1, errA2) // *Error with 2 errors
+moduleB := multierror.Append(nil, errB1)        // *Error with 1 error
+
+var result *multierror.Error
+result = multierror.AppendGroup(result, moduleA, moduleB, errPlain)
+
+for _, e := range result.Errors {
+	if group, ok := e.(*multierror.Error); ok {
+		fmt.Printf("module reported %d errors: %v\n", len(group.Errors), group)
+	}
+}
+```
+
+The default formatter counts leaf errors across groups in its header, so the
+number reflects every actual error rather than one per group element.
+`ErrorOrNil` returns nil when an `Error` has no leaf errors, including when
+its `Errors` slice only contains empty groups. `Flatten` still merges every
+group into one flat `*Error` and carries over a custom `ErrorFormat`, and the
+`Group` helper accumulates goroutine errors with `AppendGroup` so each task's
+`*Error` remains a distinct group in `Group.Wait`.
+
 **Customizing the formatting of the errors**
 
 By specifying a custom `ErrorFormat`, you can customize the format
